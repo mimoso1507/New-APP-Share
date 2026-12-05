@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">APK Extractor</string>
+    <string name="search_hint">Buscar app o paquete…</string>
+    <string name="show_system">Mostrar apps del sistema</string>
+</resources>
