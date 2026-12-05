@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,7 +20,15 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk APK-Extractor.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ApkExtractor
-          path: app/build/outputs/apk/release/*.apk
+          path: APK-Extractor.apk
+      - name: Publicar descarga directa
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ultima-version --yes --cleanup-tag || true
+          gh release create ultima-version APK-Extractor.apk --title "APK Extractor (última versión)" --notes "Compilado automáticamente desde main."
