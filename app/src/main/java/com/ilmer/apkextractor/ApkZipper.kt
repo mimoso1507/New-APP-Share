@@ -18,10 +18,19 @@ import java.util.zip.ZipOutputStream
  */
 object ApkZipper {
 
-    fun suggestedFileName(app: AppEntry): String {
-        val safeVersion = app.versionName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        return "${app.packageName}_v${safeVersion}.zip"
+    /** "Nombre de la app_v1.2.3", sin caracteres que no se permiten en nombres de archivo. */
+    fun baseName(app: AppEntry): String {
+        fun clean(s: String) = s.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trim().trim('.')
+        val name = clean(app.label).ifEmpty { app.packageName }
+        val version = clean(app.versionName).ifEmpty { "0" }
+        return "${name}_v${version}"
     }
+
+    fun suggestedFileName(app: AppEntry): String = "${baseName(app)}.zip"
+
+    /** Nombre del APK dentro del ZIP: el principal lleva el nombre y versión de la app. */
+    private fun entryName(app: AppEntry, index: Int, file: java.io.File) =
+        if (index == 0) "${baseName(app)}.apk" else file.name
 
     /** @param onProgress recibe bytes copiados y total de bytes. */
     fun writeZip(
@@ -45,7 +54,7 @@ object ApkZipper {
 
             files.forEachIndexed { index, file ->
                 // El primero siempre es el APK base; los demás conservan su nombre (split_config.xxx.apk).
-                val name = if (index == 0) "base.apk" else file.name
+                val name = entryName(app, index, file)
                 zip.putNextEntry(ZipEntry("apks/$name"))
                 file.inputStream().use { input ->
                     while (true) {
@@ -75,7 +84,7 @@ object ApkZipper {
         sb.appendLine()
         sb.appendLine("Archivos:")
         app.apkFiles.forEachIndexed { i, f ->
-            val name = if (i == 0) "base.apk" else f.name
+            val name = entryName(app, i, f)
             sb.appendLine("  apks/$name  (${f.length()} bytes)")
         }
         sb.appendLine()

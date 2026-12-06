@@ -9,11 +9,11 @@ dentro de un archivo ZIP. Pensada para respaldar apps propias o compradas y lueg
 2. Tocas una app → **Guardar ZIP** → eliges dónde guardarlo (Descargas, Drive, etc.).
 3. Al terminar puedes **Compartir** el ZIP directamente (WhatsApp, Gmail, Drive…).
 
-Contenido del ZIP:
+El ZIP se llama `<Nombre de la app>_v<versión>.zip`. Contenido:
 
 ```
 info.txt                     nombre, paquete, versión, minSdk/targetSdk y huella SHA-256 de la firma original
-apks/base.apk                APK principal
+apks/<Nombre>_v<versión>.apk  APK principal, con el nombre y versión de la app (ej. WhatsApp_v2.24.1.apk)
 apks/split_config.*.apk      solo si la app viene en partes (split APKs, típico de Play Store)
 ```
 
