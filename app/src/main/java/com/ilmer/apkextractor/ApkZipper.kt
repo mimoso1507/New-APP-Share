@@ -37,10 +37,19 @@ object ApkZipper {
         context: Context,
         app: AppEntry,
         out: OutputStream,
+        extras: List<ExtraSource> = emptyList(),
         onProgress: (Long, Long) -> Unit,
     ) {
         val files = app.apkFiles
-        val total = files.sumOf { it.length() }
+        // Si una carpeta no se puede leer, se anota en info.txt y se sigue con lo demás.
+        val extraErrors = mutableListOf<String>()
+        val extraFiles = extras.flatMap { src ->
+            runCatching { src.list(context) }.getOrElse {
+                extraErrors += "${src.label}: ${it.message}"
+                emptyList()
+            }
+        }
+        val total = files.sumOf { it.length() } + extraFiles.sumOf { it.size }
         var copied = 0L
         val buffer = ByteArray(256 * 1024)
 
@@ -49,7 +58,7 @@ object ApkZipper {
             zip.setLevel(Deflater.BEST_SPEED)
 
             zip.putNextEntry(ZipEntry("info.txt"))
-            zip.write(buildInfo(context, app).toByteArray(Charsets.UTF_8))
+            zip.write(buildInfo(context, app, extras, extraFiles, extraErrors).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
 
             files.forEachIndexed { index, file ->
@@ -67,10 +76,36 @@ object ApkZipper {
                 }
                 zip.closeEntry()
             }
+
+            val used = HashSet<String>()
+            for (f in extraFiles) {
+                if (!used.add(f.zipPath)) continue
+                try {
+                    zip.putNextEntry(ZipEntry(f.zipPath))
+                    f.open().use { input ->
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            zip.write(buffer, 0, read)
+                            copied += read
+                            onProgress(copied, total)
+                        }
+                    }
+                    zip.closeEntry()
+                } catch (e: Exception) {
+                    runCatching { zip.closeEntry() }
+                }
+            }
         }
     }
 
-    private fun buildInfo(context: Context, app: AppEntry): String {
+    private fun buildInfo(
+        context: Context,
+        app: AppEntry,
+        extras: List<ExtraSource>,
+        extraFiles: List<ExtraFile>,
+        extraErrors: List<String>,
+    ): String {
         val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         val sb = StringBuilder()
         sb.appendLine("Nombre: ${app.label}")
@@ -86,6 +121,13 @@ object ApkZipper {
         app.apkFiles.forEachIndexed { i, f ->
             val name = entryName(app, i, f)
             sb.appendLine("  apks/$name  (${f.length()} bytes)")
+        }
+        if (extras.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("Datos extra incluidos (carpeta datos/): ${extraFiles.size} archivos, ${extraFiles.sumOf { it.size }} bytes")
+            extras.forEach { sb.appendLine("  ${it.label}") }
+            extraErrors.forEach { sb.appendLine("  ERROR $it") }
+            sb.appendLine("Para restaurarlos, copia el contenido de datos/Android/... a la misma ruta en el telefono.")
         }
         sb.appendLine()
         sb.appendLine("Firma original (SHA-256 del certificado):")

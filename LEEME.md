@@ -17,6 +17,23 @@ apks/<Nombre>_v<versión>.apk  APK principal, con el nombre y versión de la app
 apks/split_config.*.apk      solo si la app viene en partes (split APKs, típico de Play Store)
 ```
 
+### Opción: incluir datos descargados
+
+En el diálogo de cada app hay una casilla **Incluir también los datos descargados**. Si la marcas,
+el ZIP lleva además una carpeta `datos/` con lo que encuentre en `Android/data/<paquete>` y
+`Android/obb/<paquete>` (contenido que la app bajó después de instalarse, como paquetes de juegos).
+
+Qué permite Android sin root:
+
+| Android | Android/data y Android/obb de otras apps |
+|---|---|
+| 10 o menos | Se leen directo (pide permiso de almacenamiento una vez) |
+| 11 y 12 | Se abre el selector de carpetas en la ruta; tocas "Usar esta carpeta" |
+| 13 o más | El sistema normalmente lo bloquea; se puede omitir o elegir otra carpeta |
+
+Los datos internos (`/data/data/<paquete>`: sesión, configuración, bases de datos) no se pueden
+leer sin root en ninguna versión.
+
 No necesita root ni permisos de almacenamiento. Usa el permiso `QUERY_ALL_PACKAGES` para poder
 ver todas las apps en Android 11 o superior. Funciona desde Android 6.0 (API 23).
 
